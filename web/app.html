@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>GrantRadar</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .stage{ width: 100%; max-width: 720px; margin: 0 auto; padding: 24px 22px 128px; display: flex; flex-direction: column; gap: 28px; }
+  .tabs{ display: flex; gap: 8px; }
+  .tab-btn{ font: inherit; font-size: 14px; font-weight: 600; padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.1); background: rgba(0,0,0,0.03); color: var(--ink-soft); cursor: pointer; }
+  .tab-btn.active{ background: var(--accent); border-color: var(--accent); color: #fff; }
+  .app-section{ display: none; }
+  .app-section.active{ display: block; }
+  @media (prefers-color-scheme: dark){
+    .tab-btn{ background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); }
+  }
+</style>
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="app.html#search" aria-label="GrantRadar home">GrantRadar<span class="dot"></span></a>
+  </header>
+  <main class="stage">
+    <div class="tabs" role="tablist">
+      <button class="tab-btn" data-section="search" type="button" role="tab">Search</button>
+      <button class="tab-btn" data-section="funders" type="button" role="tab">Funders</button>
+      <button class="tab-btn" data-section="history" type="button" role="tab">History</button>
+    </div>
+    <section id="section-search" class="app-section"></section>
+    <section id="section-funders" class="app-section"></section>
+    <section id="section-history" class="app-section"></section>
+  </main>
+
+  <script src="lib/state.js"></script>
+  <script>
+    (function(){
+      "use strict";
+      // state.js is copied verbatim from VisaRadar (per spec) so its global is still VisaRadarState.
+      window.appState = VisaRadarState.createState({ researchArea: '' });
+
+      var SECTIONS = ['search', 'funders', 'history'];
+      var registry = {};
+      var currentSection = null;
+
+      window.AppShell = {
+        registerSection: function(id, handlers){ registry[id] = handlers; },
+        showSection: function(id){
+          if (SECTIONS.indexOf(id) === -1) id = 'search';
+          currentSection = id;
+          SECTIONS.forEach(function(s){
+            document.getElementById('section-' + s).classList.toggle('active', s === id);
+            document.querySelector('.tab-btn[data-section="' + s + '"]').classList.toggle('active', s === id);
+          });
+          location.hash = id;
+          if (registry[id] && !registry[id]._mounted){
+            registry[id]._mounted = true;
+            registry[id].mount(document.getElementById('section-' + id), window.appState);
+          }
+        }
+      };
+
+      window.appState.subscribe(function(newState){
+        Object.keys(registry).forEach(function(id){
+          if (registry[id]._mounted && typeof registry[id].onFilterChange === 'function'){
+            registry[id].onFilterChange(newState);
+          }
+        });
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(function(btn){
+        btn.addEventListener('click', function(){ AppShell.showSection(btn.dataset.section); });
+      });
+
+      window.addEventListener('hashchange', function(){
+        var target = location.hash.replace('#', '') || 'search';
+        if (target !== currentSection) AppShell.showSection(target);
+      });
+
+      document.addEventListener('mousemove', function(e){
+        document.documentElement.style.setProperty('--mx', e.clientX + 'px');
+        document.documentElement.style.setProperty('--my', e.clientY + 'px');
+      }, { passive: true });
+
+      document.addEventListener('DOMContentLoaded', function(){
+        var initial = location.hash.replace('#', '') || 'search';
+        AppShell.showSection(initial);
+      });
+    })();
+  </script>
+  <script src="lib/api.js"></script>
+  <script src="sections/search.js"></script>
+  <script src="sections/funders.js"></script>
+  <script src="sections/history.js"></script>
+</body>
+</html>
